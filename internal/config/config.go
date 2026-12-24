@@ -16,6 +16,8 @@ type Config struct {
 	ReadReceipts  bool   `toml:"read_receipts"`
 	Typing        bool   `toml:"typing"`
 	Notifications bool   `toml:"notifications"`
+	HideContents  bool   `toml:"hide_notification_contents"`
+	Bell          bool   `toml:"bell"`
 	VideoPlayer   string `toml:"video_player"`
 	ImageViewer   string `toml:"image_viewer"`
 	HourlyCap     int    `toml:"hourly_request_cap"`
@@ -33,6 +35,12 @@ typing = true
 
 # Desktop notifications for new messages.
 notifications = true
+
+# Leave the sender and the message out of desktop notifications.
+hide_notification_contents = false
+
+# Ring the terminal bell for new messages, with or without notifications.
+bell = false
 
 # Programs for opening media. An empty image viewer means the system default.
 video_player = "mpv"

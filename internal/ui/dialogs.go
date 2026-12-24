@@ -277,6 +277,8 @@ func settingsDialog(a *App) *dialog {
 	add("Send read receipts", a.core.Receipts(), a.core.SetReceipts)
 	add("Typing notifications", a.core.TypingEnabled(), a.core.SetTypingEnabled)
 	add("Desktop notifications", a.cfg.Notifications, func(on bool) { a.cfg.Notifications = on })
+	add("Hide notification contents", a.cfg.HideContents, func(on bool) { a.cfg.HideContents = on })
+	add("Terminal bell", a.cfg.Bell, func(on bool) { a.cfg.Bell = on })
 	return d
 }
 

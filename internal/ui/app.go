@@ -247,8 +247,8 @@ func (a *App) coreChanged(u core.Update) tea.Cmd {
 	if u.Notice != "" {
 		cmds = append(cmds, a.say(u.Notice))
 	}
-	if u.Incoming != nil && a.cfg.Notifications && (!a.focused || u.ChatID != a.current) {
-		cmds = append(cmds, a.notify(*u.Incoming))
+	if u.Incoming != nil && (!a.focused || u.ChatID != a.current) {
+		cmds = append(cmds, a.alert(*u.Incoming))
 	}
 	if st := a.core.Status(); st.State == backend.StateStopped && !a.stopped {
 		a.stopped = true
@@ -257,14 +257,29 @@ func (a *App) coreChanged(u core.Update) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (a *App) notify(m model.Message) tea.Cmd {
+// alert announces a new message in the ways that are turned on.
+func (a *App) alert(m model.Message) tea.Cmd {
 	chat, ok := a.core.Chat(m.ChatID)
 	if !ok || chat.IsRequest() {
 		return nil
 	}
+	var cmds []tea.Cmd
+	if a.cfg.Bell {
+		cmds = append(cmds, tea.Raw("\a"))
+	}
+	if a.cfg.Notifications {
+		cmds = append(cmds, a.notify(chat, m))
+	}
+	return tea.Batch(cmds...)
+}
+
+func (a *App) notify(chat model.Chat, m model.Message) tea.Cmd {
 	title, body := oneLine(chat.DisplayTitle()), plain(m.Summary())
 	if chat.Group && m.SenderName != "" {
 		body = oneLine(m.SenderName) + ": " + body
+	}
+	if a.cfg.HideContents {
+		title, body = "New Instagram message", ""
 	}
 	return func() tea.Msg {
 		_ = exec.CommandContext(a.ctx, "notify-send", "--app-name=igloo", "--icon=mail-unread", "--", title, html.EscapeString(body)).Run()

@@ -44,7 +44,9 @@ anyone who has it can use your account. Logging out in that browser also ends
 the app's session.
 
 For one run, `--no-typing` and `--no-receipts` turn those off. For good, edit
-`~/.config/igloo/config.toml`.
+`~/.config/igloo/config.toml`. It can also hide the sender and message in
+desktop notifications (`hide_notification_contents`) and ring the terminal bell
+for new messages (`bell`).
 
 ## Where things are kept
 

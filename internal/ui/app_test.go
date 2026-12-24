@@ -223,6 +223,74 @@ func TestHeart(t *testing.T) {
 	r.until("no heart", func() bool { return mine() == "" })
 }
 
+func TestAlerts(t *testing.T) {
+	// A stand-in for notify-send that writes down what it's told to show.
+	dir := t.TempDir()
+	shown := filepath.Join(dir, "shown")
+	script := "#!/bin/sh\nprintf '%s|' \"$@\" > '" + shown + "'\n"
+	if err := os.WriteFile(filepath.Join(dir, "notify-send"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	r := start(t, 120, 40)
+	r.open("202")
+	var run func(tea.Cmd) int
+	run = func(cmd tea.Cmd) (bells int) {
+		if cmd == nil {
+			return 0
+		}
+		switch msg := cmd().(type) {
+		case tea.BatchMsg:
+			for _, c := range msg {
+				bells += run(c)
+			}
+		case tea.RawMsg:
+			if msg.Msg == "\a" {
+				bells++
+			}
+		}
+		return bells
+	}
+	alert := func(chat string) (int, string) {
+		_ = os.Remove(shown)
+		bells := run(r.a.coreChanged(core.Update{ChatID: chat, Incoming: &model.Message{ChatID: chat, SenderID: 2, SenderName: "Maya", Text: "SECRET"}}))
+		text, _ := os.ReadFile(shown)
+		return bells, string(text)
+	}
+	if bells, text := alert("101"); bells != 0 || text != "" {
+		t.Errorf("all off: %d bells, %q", bells, text)
+	}
+	toggle := func(title string) {
+		d := settingsDialog(r.a)
+		for _, it := range d.items {
+			if it.title == title {
+				it.do(r.a)
+				r.a.closeDialog()
+				return
+			}
+		}
+		t.Fatalf("no setting %q", title)
+	}
+	toggle("Terminal bell")
+	if bells, text := alert("101"); bells != 1 || text != "" {
+		t.Errorf("only the bell: %d bells, %q", bells, text)
+	}
+	toggle("Terminal bell")
+	toggle("Desktop notifications")
+	if bells, text := alert("101"); bells != 0 || !strings.Contains(text, "Maya") || !strings.Contains(text, "SECRET") {
+		t.Errorf("only notifications: %d bells, %q", bells, text)
+	}
+	toggle("Terminal bell")
+	toggle("Hide notification contents")
+	if bells, text := alert("101"); bells != 1 || !strings.HasSuffix(text, "|--|New Instagram message||") || strings.Contains(text, "Maya") || strings.Contains(text, "SECRET") {
+		t.Errorf("hidden contents: %d bells, %q", bells, text)
+	}
+	if bells, text := alert("202"); bells != 0 || text != "" {
+		t.Errorf("alerted for the chat on the screen: %d bells, %q", bells, text)
+	}
+}
+
 func TestEverySize(t *testing.T) {
 	for _, w := range []int{30, 45, 79, 80, 100, 119, 120, 150, 240} {
 		t.Run(fmt.Sprint(w), func(t *testing.T) {
