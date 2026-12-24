@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"igloo/internal/about"
 	"igloo/internal/config"
 )
 
@@ -99,4 +100,17 @@ func TestBadArguments(t *testing.T) {
 	wantError(t, run([]string{"import"}), "usage")
 	wantError(t, run([]string{"improt", "x"}), "improt")
 	wantError(t, run([]string{"--demo", "--images", "ascii"}), "images must be")
+}
+
+func TestVersion(t *testing.T) {
+	var out strings.Builder
+	if err := printVersion(&out); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "igloo "+about.Version+"\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if err := run([]string{"--version"}); err != nil {
+		t.Error(err)
+	}
 }

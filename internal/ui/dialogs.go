@@ -66,7 +66,7 @@ var helpText = [][2]string{
 	{"tab", "next pane, or finish an @name"}, {"pgup pgdn", "scroll"}, {"f1", "this help"}, {"ctrl+c", "quit"},
 	{"", "Chats and messages"},
 	{"j k g G", "move, first, last (arrows work too)"}, {"/", "search messages"}, {"m", "chat actions: mute, pin, rename…"},
-	{",", "settings"}, {"i", "write a message"}, {"I", "show or hide details"}, {"q", "quit"},
+	{",", "settings"}, {"A", "about igloo"}, {"i", "write a message"}, {"I", "show or hide details"}, {"q", "quit"},
 	{"", "Chats"},
 	{"enter", "open"}, {"] [", "message requests, and back"},
 	{"", "Messages"},

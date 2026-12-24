@@ -35,7 +35,9 @@ type dialog struct {
 	toggle   func(*App, *dialog, *item)          // Tab
 	preview  bool                                // shows the selected item's picture, so a first click only selects
 	searched string
-	quit     bool // the prompt for quitting
+	quit     bool               // the prompt for quitting
+	art      func() []string    // moving picture under the title, if there's room
+	tab      func(*App) tea.Cmd // Tab, whatever is selected
 
 	// Screen position from the last draw, for the mouse.
 	x, y, w, h, listY, listH int
@@ -152,6 +154,9 @@ func (a *App) dialogKey(d *dialog, msg tea.KeyPressMsg) tea.Cmd {
 		d.move(-page)
 		return nil
 	case "tab":
+		if d.tab != nil {
+			return d.tab(a)
+		}
 		if it := d.current(); d.toggle != nil && it != nil {
 			d.toggle(a, d, it)
 		}
@@ -199,6 +204,15 @@ func (d *dialog) draw(a *App) (box string, cursor *tea.Cursor, preview *picBox) 
 	var lines []string
 	add := func(s string) { lines = append(lines, fit(s, inner)) }
 	add(fg(th.accent).Bold(true).Render(d.title))
+	if d.art != nil {
+		// Borders, title, gaps, footer and a few items have to fit too.
+		art := d.art()
+		if rest := 9 + len(strings.Split(d.body, "\n")) + min(len(d.items), 8); inner >= width(art[0]) && a.h >= rest+len(art) {
+			for _, l := range art {
+				add(strings.Repeat(" ", (inner-width(l))/2) + l)
+			}
+		}
+	}
 	inputRow := -1
 	if d.input != nil {
 		add("")

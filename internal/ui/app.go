@@ -415,11 +415,14 @@ func (a *App) upkeep() tea.Cmd {
 		a.player = nil
 	}
 	moving := a.player != nil && !a.player.Paused()
-	if !a.ticking && (moving || a.recorder != nil || len(a.core.Typing(a.current)) > 0) {
+	animated := a.dialog() != nil && a.dialog().art != nil
+	if !a.ticking && (moving || animated || a.recorder != nil || len(a.core.Typing(a.current)) > 0) {
 		a.ticking = true
 		wait := 500 * time.Millisecond
 		if moving {
 			wait = 80 * time.Millisecond
+		} else if animated {
+			wait = artFrame
 		}
 		cmds = append(cmds, tea.Tick(wait, func(time.Time) tea.Msg { return tickMsg{} }))
 	}

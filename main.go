@@ -17,6 +17,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"igloo/internal/about"
 	"igloo/internal/backend"
 	"igloo/internal/config"
 	"igloo/internal/core"
@@ -38,6 +39,7 @@ Options:
 
 type options struct {
 	demo, noTyping, noReceipts bool
+	version                    bool
 	images                     string
 }
 
@@ -63,8 +65,12 @@ func run(args []string) error {
 	flags.BoolVar(&o.noTyping, "no-typing", false, "don't send or show typing, this time")
 	flags.BoolVar(&o.noReceipts, "no-receipts", false, "don't send read receipts, this time")
 	flags.StringVar(&o.images, "images", "", `draw pictures with "kitty" or "blocks", instead of the config file's choice`)
+	flags.BoolVar(&o.version, "version", false, "print the version and quit")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if o.version {
+		return printVersion(os.Stdout)
 	}
 	if command == "import" {
 		if flags.NArg() != 1 {
@@ -87,6 +93,11 @@ func run(args []string) error {
 		return check(ctx, os.Stdout, s)
 	}
 	return s.show(ctx)
+}
+
+func printVersion(out io.Writer) error {
+	_, err := fmt.Fprintln(out, "igloo", about.Version)
+	return err
 }
 
 // session is everything a running app needs, for a real or a pretend account.

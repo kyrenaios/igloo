@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -65,6 +66,8 @@ func (a *App) key(msg tea.KeyPressMsg) tea.Cmd {
 		return a.open(newChat(a, nil))
 	case "I":
 		return a.toggleDetails()
+	case "A":
+		return a.open(aboutDialog(false, time.Now()))
 	case ",":
 		return a.open(settingsDialog(a))
 	case "m":

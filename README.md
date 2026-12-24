@@ -92,3 +92,6 @@ requests are over an hour old.
 
 AGPL-3.0-or-later. Instagram access uses the client from
 [mautrix-meta](https://github.com/mautrix/meta).
+
+Press `A` in the app for its version, its license and the open source components
+it uses. `igloo --version` prints just the version.
