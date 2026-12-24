@@ -24,12 +24,17 @@ go build -o ~/.local/bin/igloo .
 
 ## Log in
 
-Log in to instagram.com in your browser and export its cookies as JSON, either
-as a `{"name": "value"}` object or as the list that cookie extensions make.
+Log in to instagram.com in your browser and export its cookies in any of
+these formats:
+
+- JSON, as a `{"name": "value"}` object
+- JSON, as the list that cookie extensions make
+- a Netscape HTTP cookie file, often called `cookies.txt`
+
 Then:
 
 ```
-igloo import cookies.json
+igloo import cookies.txt   # or cookies.json
 igloo check      # optional: connect once, say whether it worked, and quit
 igloo
 ```

@@ -30,7 +30,7 @@ import (
 
 const usage = `Usage:
   igloo [options]          open the app
-  igloo import FILE.json   log in with cookies from your browser
+  igloo import FILE        log in with cookies from your browser
   igloo check [options]    connect once, say whether it worked, and quit
   igloo --demo             try the app with a pretend account
 
@@ -74,7 +74,7 @@ func run(args []string) error {
 	}
 	if command == "import" {
 		if flags.NArg() != 1 {
-			return errors.New("usage: igloo import FILE.json")
+			return errors.New("usage: igloo import FILE")
 		}
 		return importCookies(flags.Arg(0))
 	}
@@ -197,7 +197,7 @@ func (s *session) openReal(paths config.Paths) (backend.Backend, *store.Store, e
 		Gap: time.Duration(s.cfg.RequestGapMS) * time.Millisecond, HourlyCap: s.cfg.HourlyCap,
 	})
 	if errors.Is(err, ig.ErrNoSession) {
-		return nil, nil, errors.New("not logged in yet. Export your instagram.com cookies as JSON, then run: igloo import FILE.json")
+		return nil, nil, errors.New("not logged in yet. Export your instagram.com cookies as JSON or cookies.txt, then run: igloo import FILE")
 	} else if err != nil {
 		return nil, nil, err
 	}

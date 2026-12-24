@@ -109,3 +109,47 @@ func TestImport(t *testing.T) {
 		t.Error("took a cookie from another site")
 	}
 }
+
+func TestImportNetscape(t *testing.T) {
+	const good = "# Netscape HTTP Cookie File\n# https://curl.se/docs/http-cookies.html\n\n" +
+		"#HttpOnly_.instagram.com\tTRUE\t/\tTRUE\t1800000000\tsessionid\t5%3Aa%3D\n" +
+		".instagram.com\tTRUE\t/\tTRUE\t0\tcsrftoken\tb\n" +
+		"www.instagram.com\tFALSE\t/\tTRUE\t0\tds_user_id\t5\n" +
+		".instagram.com\tTRUE\t/\tTRUE\t0\trur\n" +
+		".example.com\tTRUE\t/\tTRUE\t0\tsessionid\twrong\n" +
+		"notinstagram.com\tFALSE\t/\tTRUE\t0\tsessionid\twrong\n"
+	for name, data := range map[string]string{
+		"plain":   good,
+		"windows": "\ufeff" + strings.ReplaceAll(good, "\n", "\r\n"),
+	} {
+		dir := t.TempDir()
+		src := filepath.Join(dir, "cookies.txt")
+		if err := os.WriteFile(src, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Import(src, dir); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		c, err := loadCookies(dir)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		for cookie, want := range map[string]string{"sessionid": "5%3Aa%3D", "csrftoken": "b", "ds_user_id": "5"} {
+			if got := c.Get(cookies.MetaCookieName(cookie)); got != want {
+				t.Errorf("%s: %s is %q, want %q", name, cookie, got, want)
+			}
+		}
+	}
+	for data, want := range map[string]string{
+		"":                              "not a JSON or Netscape",
+		"# Netscape HTTP Cookie File\n": "not a JSON or Netscape",
+		".instagram.com TRUE / TRUE 0 sessionid SECRET\n":       "not a JSON or Netscape",
+		".instagram.com\tTRUE\t/\tTRUE\t0\tsessionid\tSECRET\n": "ds_user_id",
+	} {
+		if _, err := parseCookies([]byte(data)); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("%q: got %v", data, err)
+		}
+	}
+}

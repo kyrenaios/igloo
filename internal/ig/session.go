@@ -19,8 +19,9 @@ func SessionPath(stateDir string) string { return filepath.Join(stateDir, "sessi
 
 func statePath(stateDir string) string { return filepath.Join(stateDir, "page-state.json") }
 
-// parseCookies reads a name-to-value object, or the list of cookie objects that
-// browser extensions export. Its errors never contain cookie values.
+// parseCookies reads a name-to-value object, the list of cookie objects that
+// browser extensions export, or a Netscape cookies.txt. Its errors never contain
+// cookie values.
 func parseCookies(data []byte) (*cookies.Cookies, error) {
 	values := map[cookies.MetaCookieName]string{}
 	var plain map[string]string
@@ -33,12 +34,12 @@ func parseCookies(data []byte) (*cookies.Cookies, error) {
 		}
 	} else if json.Unmarshal(data, &list) == nil {
 		for _, c := range list {
-			if c.Domain == "" || strings.HasSuffix(c.Domain, "instagram.com") {
+			if c.Domain == "" || isInstagram(c.Domain) {
 				values[cookies.MetaCookieName(c.Name)] = c.Value
 			}
 		}
-	} else {
-		return nil, errors.New("not a JSON cookie file")
+	} else if !parseNetscape(data, values) {
+		return nil, errors.New("not a JSON or Netscape cookie file")
 	}
 	c := &cookies.Cookies{Platform: types.Instagram}
 	c.UpdateValues(values)
@@ -46,6 +47,38 @@ func parseCookies(data []byte) (*cookies.Cookies, error) {
 		return nil, fmt.Errorf("missing cookies: %v", missing)
 	}
 	return c, nil
+}
+
+// parseNetscape adds Instagram's cookies from a cookies.txt, as browser extensions,
+// curl and yt-dlp write it, to values. It reports whether data is such a file.
+func parseNetscape(data []byte, values map[cookies.MetaCookieName]string) bool {
+	found := false
+	for line := range strings.Lines(strings.TrimPrefix(string(data), "\ufeff")) {
+		line = strings.TrimRight(line, "\r\n")
+		// This prefix marks a cookie hidden from scripts, such as sessionid. Any
+		// other # starts a comment.
+		line = strings.TrimPrefix(line, "#HttpOnly_")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// domain, include subdomains, path, secure, expiry, name, value
+		fields := strings.Split(line, "\t")
+		if len(fields) == 6 {
+			fields = append(fields, "") // an empty value whose tab was trimmed
+		}
+		if len(fields) != 7 {
+			return false
+		}
+		found = true
+		if isInstagram(fields[0]) {
+			values[cookies.MetaCookieName(fields[5])] = fields[6]
+		}
+	}
+	return found
+}
+
+func isInstagram(domain string) bool {
+	return domain == "instagram.com" || strings.HasSuffix(domain, ".instagram.com")
 }
 
 func loadCookies(stateDir string) (*cookies.Cookies, error) {
