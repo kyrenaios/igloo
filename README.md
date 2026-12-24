@@ -43,10 +43,11 @@ You stay logged in between runs. Delete the exported file afterwards, since
 anyone who has it can use your account. Logging out in that browser also ends
 the app's session.
 
-For one run, `--no-typing` and `--no-receipts` turn those off. For good, edit
-`~/.config/igloo/config.toml`. It can also hide the sender and message in
-desktop notifications (`hide_notification_contents`) and ring the terminal bell
-for new messages (`bell`).
+For one run, `--no-typing` and `--no-receipts` turn those off. For good, press
+`,` in the app to change the settings, which are saved in
+`~/.config/igloo/config.toml`. There you can also hide the sender and message in
+desktop notifications, and ring the terminal bell for new messages. The file has
+a few more options.
 
 ## Where things are kept
 

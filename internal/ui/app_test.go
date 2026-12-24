@@ -291,6 +291,40 @@ func TestAlerts(t *testing.T) {
 	}
 }
 
+func TestSettingsAreSaved(t *testing.T) {
+	r := start(t, 120, 40)
+	r.open("101")
+	r.keys("esc", ",")
+	if !strings.Contains(r.screen(), "until you quit") {
+		t.Error("the demo doesn't say its settings are temporary")
+	}
+	r.keys("enter", "enter", "esc") // nowhere to save, but no trouble either
+
+	path := filepath.Join(t.TempDir(), "config.toml")
+	r.a.cfgPath = path
+	want := config.Default()
+	for i, flip := range []*bool{&want.ReadReceipts, &want.Typing, &want.Notifications, &want.HideContents, &want.Bell} {
+		r.keys(",")
+		for range i {
+			r.keys("j")
+		}
+		r.keys("enter")
+		*flip = settingsDialog(r.a).items[i].hint == "on"
+		r.keys("esc")
+		if got, err := config.Load(path); err != nil || got != want {
+			t.Errorf("setting %d: got %+v, %v, want %+v", i, got, err, want)
+		}
+	}
+
+	if err := os.WriteFile(path, []byte("bell = maybe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.keys(",", "enter", "esc")
+	if !strings.HasPrefix(r.a.toast, "Not saved") {
+		t.Errorf("a failure only said %q", r.a.toast)
+	}
+}
+
 func TestEverySize(t *testing.T) {
 	for _, w := range []int{30, 45, 79, 80, 100, 119, 120, 150, 240} {
 		t.Run(fmt.Sprint(w), func(t *testing.T) {

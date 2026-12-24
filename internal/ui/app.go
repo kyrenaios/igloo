@@ -36,12 +36,13 @@ type picture struct {
 }
 
 type App struct {
-	ctx  context.Context
-	core *core.Core
-	lib  *media.Library
-	cfg  config.Config
-	th   *theme
-	demo bool
+	cfgPath string // where settings are saved, if anywhere
+	ctx     context.Context
+	core    *core.Core
+	lib     *media.Library
+	cfg     config.Config
+	th      *theme
+	demo    bool
 
 	w, h         int
 	cellW, cellH int
@@ -88,11 +89,13 @@ type Options struct {
 	Core   *core.Core
 	Media  *media.Library
 	Config config.Config
-	Demo   bool
+	// ConfigPath is the file the settings menu saves to. The demo has none.
+	ConfigPath string
+	Demo       bool
 }
 
 func New(ctx context.Context, o Options) *App {
-	a := &App{ctx: ctx, core: o.Core, lib: o.Media, cfg: o.Config, demo: o.Demo, th: newTheme(), focused: true,
+	a := &App{ctx: ctx, core: o.Core, lib: o.Media, cfg: o.Config, cfgPath: o.ConfigPath, demo: o.Demo, th: newTheme(), focused: true,
 		w: 80, h: 24, cellW: 10, cellH: 20, drafts: map[string]string{}, picked: map[string]string{}, pics: map[string]*picture{}, levels: map[string][]float64{}}
 	in := textarea.New()
 	in.ShowLineNumbers = false

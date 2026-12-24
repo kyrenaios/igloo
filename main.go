@@ -103,6 +103,7 @@ func printVersion(out io.Writer) error {
 // session is everything a running app needs, for a real or a pretend account.
 type session struct {
 	cfg      config.Config
+	cfgPath  string // empty in the demo
 	core     *core.Core
 	mediaDir string
 	demo     bool
@@ -134,6 +135,7 @@ func open(o options) (s *session, err error) {
 		if paths, err = config.Locate(); err != nil {
 			return s, err
 		}
+		s.cfgPath = paths.Config
 		if s.cfg, err = config.Load(paths.Config); err != nil {
 			return s, err
 		}
@@ -213,7 +215,7 @@ func (s *session) show(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	app := ui.New(ctx, ui.Options{Core: s.core, Media: lib, Config: s.cfg, Demo: s.demo})
+	app := ui.New(ctx, ui.Options{Core: s.core, Media: lib, Config: s.cfg, ConfigPath: s.cfgPath, Demo: s.demo})
 	defer app.Close()
 	go s.core.Run(ctx)
 	protocol := tea.ImageProtocolKitty // chosen outright, because st isn't detected

@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"igloo/internal/config"
 	"igloo/internal/core"
 	"igloo/internal/emoji"
 	"igloo/internal/media"
@@ -265,21 +266,34 @@ func onOff(on bool) string {
 }
 
 func settingsDialog(a *App) *dialog {
-	d := &dialog{title: "Settings", footer: "until you quit; config.toml changes them for good"}
-	add := func(title string, on bool, set func(bool)) {
+	d := &dialog{title: "Settings", footer: "saved in config.toml"}
+	if a.cfgPath == "" {
+		d.footer = "until you quit"
+	}
+	add := func(title, option string, on bool, set func(bool)) {
 		d.items = append(d.items, item{title: title, hint: onOff(on), do: func(a *App) tea.Cmd {
 			set(!on)
 			next := settingsDialog(a)
 			next.sel = d.sel
-			return a.open(next)
+			return tea.Batch(a.open(next), a.saveSetting(option, !on))
 		}})
 	}
-	add("Send read receipts", a.core.Receipts(), a.core.SetReceipts)
-	add("Typing notifications", a.core.TypingEnabled(), a.core.SetTypingEnabled)
-	add("Desktop notifications", a.cfg.Notifications, func(on bool) { a.cfg.Notifications = on })
-	add("Hide notification contents", a.cfg.HideContents, func(on bool) { a.cfg.HideContents = on })
-	add("Terminal bell", a.cfg.Bell, func(on bool) { a.cfg.Bell = on })
+	add("Send read receipts", "read_receipts", a.core.Receipts(), a.core.SetReceipts)
+	add("Typing notifications", "typing", a.core.TypingEnabled(), a.core.SetTypingEnabled)
+	add("Desktop notifications", "notifications", a.cfg.Notifications, func(on bool) { a.cfg.Notifications = on })
+	add("Hide notification contents", "hide_notification_contents", a.cfg.HideContents, func(on bool) { a.cfg.HideContents = on })
+	add("Terminal bell", "bell", a.cfg.Bell, func(on bool) { a.cfg.Bell = on })
 	return d
+}
+
+func (a *App) saveSetting(option string, on bool) tea.Cmd {
+	if a.cfgPath == "" {
+		return nil
+	}
+	if err := config.Set(a.cfgPath, option, on); err != nil {
+		return a.say("Not saved, so only until you quit: " + err.Error())
+	}
+	return nil
 }
 
 func (a *App) accept() tea.Cmd {
