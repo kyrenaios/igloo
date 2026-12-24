@@ -230,6 +230,7 @@ func (c *convo) build(in convoInput, th *theme) {
 			lastMine = i
 		}
 	}
+	hues := th.hues(in.chat, in.msgs, in.self)
 	blocks := []block{c.heading(in, th)}
 	fresh := make(map[string]block, len(in.msgs))
 	for i := range in.msgs {
@@ -263,10 +264,10 @@ func (c *convo) build(in convoInput, th *theme) {
 			}
 		}
 		key := fmt.Sprint(m.ID, m.Text, m.Edits, m.Status, m.Error, m.Reactions, len(m.Attachments), m.SenderName, m.ReplyName, m.ReplyText,
-			first, last, gap, status, day, voice, in.selected == m.ID, in.w, in.h, in.cellW, in.cellH)
+			first, last, gap, status, day, voice, hues[m.SenderID], in.selected == m.ID, in.w, in.h, in.cellW, in.cellH)
 		b, ok := c.cache[m.ID]
 		if !ok || b.key != key {
-			b = renderMessage(in, m, first, last, gap, day, status, th)
+			b = renderMessage(in, m, hues[m.SenderID], first, last, gap, day, status, th)
 			b.key = key
 		}
 		fresh[m.ID] = b
@@ -340,7 +341,7 @@ func picSize(w, h, maxW, maxH, cellW, cellH int) (int, int) {
 
 func duration(ms int) string { return fmt.Sprintf("%d:%02d", ms/60000, ms/1000%60) }
 
-func renderMessage(in convoInput, m *model.Message, first, last, gap bool, day, status string, th *theme) block {
+func renderMessage(in convoInput, m *model.Message, tint hue, first, last, gap bool, day, status string, th *theme) block {
 	b := block{id: m.ID}
 	mine := m.SenderID == in.self
 	selected := in.selected == m.ID
@@ -376,16 +377,12 @@ func renderMessage(in convoInput, m *model.Message, first, last, gap bool, day, 
 	}
 	maxW := max(12, min(in.w-6, max(24, in.w*7/10), 84))
 	if first && !mine && in.chat.Group {
-		put(fg(th.person(m.SenderName)).Bold(true).Render(fit(oneLine(m.SenderName), min(maxW, width(oneLine(m.SenderName))))))
+		put(fg(tint.name).Bold(true).Render(fit(oneLine(m.SenderName), min(maxW, width(oneLine(m.SenderName))))))
 	}
 	if m.Forwarded {
 		put(fg(th.dim).Render("↪ forwarded"))
 	}
-	bg := th.theirs
-	if mine {
-		bg = th.mine
-	}
-	base := lipgloss.NewStyle().Background(bg).Foreground(th.text)
+	base := lipgloss.NewStyle().Background(tint.bubble).Foreground(th.text)
 
 	var body [][]span
 	if m.ReplyID != "" {
@@ -535,7 +532,7 @@ func renderAttachment(in convoInput, a model.Attachment, b *block, put func(stri
 		}
 		// The longest clock's width, so that the bubble doesn't change size.
 		w := min(maxW, voiceWidth(text, a.DurationMS))
-		s := base.Foreground(th.accent).Bold(true).Render(" "+icon+" ") + base.Render(bars(in.levels[a.URL], now)+text+"  "+clock)
+		s := base.Bold(true).Render(" "+icon+" ") + base.Render(bars(in.levels[a.URL], now)+text+"  "+clock)
 		x := put(ansi.Truncate(s, w-1, "…") + base.Render(strings.Repeat(" ", max(1, w-width(s)))))
 		b.voice = append(b.voice, voiceBox{a.URL, row, x, w})
 	case model.KindFile:
@@ -556,7 +553,7 @@ func renderAttachment(in convoInput, a model.Attachment, b *block, put func(stri
 				if i == 2 {
 					break
 				}
-				put(base.Render(" ") + base.Foreground(th.dim).Render(fit(spanText(l), w-2)) + base.Render(" "))
+				put(base.Render(" ") + base.Foreground(th.quiet).Render(fit(spanText(l), w-2)) + base.Render(" "))
 			}
 		}
 	default:

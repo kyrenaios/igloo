@@ -309,6 +309,9 @@ func renderSpans(line []span, base lipgloss.Style, th *theme) string {
 		}
 		if s.f&(quote|faint) != 0 {
 			st = st.Foreground(th.dim)
+			if _, plain := base.GetBackground().(lipgloss.NoColor); !plain {
+				st = st.Foreground(th.quiet)
+			}
 		}
 		b.WriteString(st.Render(s.text))
 	}

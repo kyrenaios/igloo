@@ -341,7 +341,7 @@ func (a *App) drawChats(h int) string {
 				ns, ts = ns.Bold(true), ts.Foreground(th.accent)
 			}
 			text = ns.Render(fit(name, tw-width(when))) + ts.Render(when)
-			avatar = st.Foreground(th.person(name)).Bold(true).Render(fit(" "+initials(name), 4))
+			avatar = st.Foreground(th.initials(name)).Bold(true).Render(fit(" "+initials(name), 4))
 		case 1:
 			avatar = st.Render(avatar)
 			snippet, ss, dot := plain(c.Snippet), st.Foreground(th.dim), " "
@@ -505,6 +505,7 @@ func (a *App) drawDetails(h int) string {
 	keys := [][2]string{{"m", "chat actions"}, {"/", "search messages"}, {"I", "hide details"}}
 	if a.chat.Group {
 		add(fg(th.accent).Render("People"))
+		hues := th.hues(a.chat, a.msgs, a.core.Self().ID)
 		people := append([]model.User{a.core.Self()}, a.chat.Members...)
 		room := max(1, h-len(lines)-len(keys)-2)
 		for i, u := range people {
@@ -519,7 +520,7 @@ func (a *App) drawDetails(h int) string {
 					tag = " admin"
 				}
 			}
-			add(fg(th.person(name)).Render(fit(name, min(width(name), w-10))) + fg(th.dim).Render(tag))
+			add(fg(hues[u.ID].name).Render(fit(name, min(width(name), w-10))) + fg(th.dim).Render(tag))
 		}
 		add("")
 	}
