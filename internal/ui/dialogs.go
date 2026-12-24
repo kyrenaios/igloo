@@ -70,7 +70,7 @@ var helpText = [][2]string{
 	{"", "Chats"},
 	{"enter", "open"}, {"] [", "message requests, and back"},
 	{"", "Messages"},
-	{"r", "reply"}, {"a", "react"}, {"e", "edit"}, {"d", "unsend"}, {"o enter", "open media or link, play or pause voice"}, {"s", "save media"},
+	{"r", "reply"}, {"a", "react"}, {"H", "react with " + heart + ", or take it back"}, {"e", "edit"}, {"d", "unsend"}, {"o enter", "open media or link, play or pause voice"}, {"s", "save media"},
 	{"y", "copy text"}, {"space", "all actions"}, {"R D", "retry or discard a failed message"},
 	{"", "Writing"},
 	{"enter", "send"}, {"alt+enter ctrl+j", "new line"}, {"ctrl+t", "send a photo, video or audio file"}, {"ctrl+r", "record a voice message"},
@@ -367,7 +367,9 @@ func removeDialog(chat model.Chat) *dialog {
 	return d
 }
 
-var quickReactions = []string{"❤", "😂", "😮", "😢", "😡", "👍", "🔥", "👏", "🎉", "🙏", "💯", "👀"}
+const heart = "❤" // without a variation selector, as reactions need it
+
+var quickReactions = []string{heart, "😂", "😮", "😢", "😡", "👍", "🔥", "👏", "🎉", "🙏", "💯", "👀"}
 
 func reactDialog(a *App, m model.Message) *dialog {
 	mine := ""
@@ -377,7 +379,7 @@ func reactDialog(a *App, m model.Message) *dialog {
 		}
 	}
 	return emojiDialog("React", "enter react · same one again removes it", mine, func(a *App, e emoji.Emoji) tea.Cmd {
-		return a.run("", func(ctx context.Context) error { return a.core.React(ctx, m, e.Text) }, nil)
+		return a.react(m, e.Text)
 	})
 }
 
@@ -450,6 +452,7 @@ func messageMenu(a *App, m model.Message) *dialog {
 	if !m.System {
 		add("Reply", "r", false, func(a *App) tea.Cmd { return a.replyTo(&m) })
 		add("React", "a", false, func(a *App) tea.Cmd { return a.reactTo(&m) })
+		add("React with "+heart, "H", false, func(a *App) tea.Cmd { return a.heart(m) })
 	}
 	if m.Text != "" {
 		add("Copy text", "y", false, func(a *App) tea.Cmd { return tea.Batch(tea.SetClipboard(m.Text), a.say("Copied")) })

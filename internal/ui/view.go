@@ -554,7 +554,7 @@ func (a *App) drawStatus() string {
 	}
 	hint := map[focus]string{
 		onChats:    "enter open · n new · m actions · / search · ? help",
-		onMessages: "r reply · a react · o open · i write · ? help",
+		onMessages: "r reply · a react · H heart · o open · i write · ? help",
 		onInput:    "enter send · ^E emoji · ^T file · ^R voice · ^S sticker · esc back",
 	}[a.focus]
 	used, limit := a.core.RequestStats()

@@ -202,6 +202,27 @@ func (r *rig) selectText(prefix string) {
 	r.t.Fatalf("no message %q", prefix)
 }
 
+func TestHeart(t *testing.T) {
+	r := start(t, 120, 40)
+	r.open("202")
+	r.selectText("Booked")
+	if s := r.a.drawStatus(); !strings.Contains(s, "H heart") {
+		t.Errorf("no hint in %q", s)
+	}
+	mine := func() string {
+		for _, re := range r.a.message(r.a.selected).Reactions {
+			if re.UserID == r.a.core.Self().ID {
+				return re.Emoji
+			}
+		}
+		return ""
+	}
+	r.keys("H")
+	r.until("the heart", func() bool { return mine() == "❤" })
+	r.keys("H")
+	r.until("no heart", func() bool { return mine() == "" })
+}
+
 func TestEverySize(t *testing.T) {
 	for _, w := range []int{30, 45, 79, 80, 100, 119, 120, 150, 240} {
 		t.Run(fmt.Sprint(w), func(t *testing.T) {

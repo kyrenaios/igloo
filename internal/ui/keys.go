@@ -166,6 +166,8 @@ func (a *App) messagesKey(key string) tea.Cmd {
 		return a.edit(m)
 	case "a", "+":
 		return a.reactTo(m)
+	case "H":
+		return a.heart(*m)
 	case "o", "enter":
 		return a.openMessage(*m)
 	case "y":
@@ -220,6 +222,18 @@ func (a *App) reactTo(m *model.Message) tea.Cmd {
 		return a.say("You can't react to this")
 	}
 	return a.open(reactDialog(a, *m))
+}
+
+// heart reacts with a heart at once, or takes it back.
+func (a *App) heart(m model.Message) tea.Cmd {
+	if m.System || m.Status != model.StatusSent {
+		return a.say("You can't react to this")
+	}
+	return a.react(m, heart)
+}
+
+func (a *App) react(m model.Message, emoji string) tea.Cmd {
+	return a.run("", func(ctx context.Context) error { return a.core.React(ctx, m, emoji) }, nil)
 }
 
 func (a *App) unsend(m *model.Message) tea.Cmd {
