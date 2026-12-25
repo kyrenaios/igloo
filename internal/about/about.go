@@ -8,7 +8,7 @@ import (
 )
 
 // Version is the app's own version. Change it here for a release.
-const Version = "0.1.1"
+const Version = "0.1.2"
 
 // Each line has a name, a version (empty if it isn't a Go module) and a license.
 // TestComponentsMatchBuild says what to change after updating go.mod.
