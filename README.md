@@ -88,6 +88,12 @@ straight away.
 
 In a group, type `@` to choose someone to tag from a list.
 
+## Pictures
+
+Press `Ctrl+V` while writing to paste a copied picture. It waits in the message
+box, where you can add text: Enter sends both, Esc removes the picture. `Ctrl+T`
+sends files instead.
+
 ## Request limit
 
 To protect your account, the app sends at most 150 requests an hour. The counter
@@ -102,6 +108,7 @@ requests are over an hour old.
 - Go 1.26 or newer to build
 - `mpv` for videos, GIFs and voice messages
 - `ffmpeg` for recording and converting, and for the demo's video
+- `wl-clipboard` (Wayland) or `xclip` (X11) for pasting pictures
 - `notify-send` for desktop notifications
 
 ## License

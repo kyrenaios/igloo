@@ -26,6 +26,7 @@ func confirm(title, body, verb string, do func(*App) tea.Cmd) *dialog {
 func quitDialog(a *App) *dialog {
 	body := ""
 	unsent := a.current != "" && a.editing == nil && strings.TrimSpace(a.input.Value()) != ""
+	unsent = unsent || len(a.pasted) > 0
 	for id, text := range a.drafts {
 		unsent = unsent || (id != a.current && strings.TrimSpace(text) != "")
 	}
@@ -74,7 +75,7 @@ var helpText = [][2]string{
 	{"r", "reply"}, {"a", "react"}, {"H", "react with " + heart + ", or take it back"}, {"e", "edit"}, {"d", "unsend"}, {"o enter", "open media or link, play or pause voice"}, {"s", "save media"},
 	{"y", "copy text"}, {"space", "all actions"}, {"R D", "retry or discard a failed message"},
 	{"", "Writing"},
-	{"enter", "send"}, {"alt+enter ctrl+j", "new line"}, {"ctrl+t", "send a photo, video or audio file"}, {"ctrl+r", "record a voice message"},
+	{"enter", "send"}, {"alt+enter ctrl+j", "new line"}, {"ctrl+t", "send a photo, video or audio file"}, {"ctrl+v", "paste text or a picture"}, {"ctrl+r", "record a voice message"},
 	{"@", "tag someone in a group"}, {"ctrl+s", "stickers"}, {"ctrl+e", "emoji"}, {"ctrl+l", "edit your last message (when empty)"}, {"esc", "back to messages"},
 	{"", "Mouse"},
 	{"click", "select; click again to open; voice plays at once"}, {"drag", "move a scrollbar"},

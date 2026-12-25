@@ -66,7 +66,8 @@ type App struct {
 	reply   *model.Message
 	editing *model.Message
 	drafts  map[string]string
-	tagging bool // an @name is being typed, so offer who to tag
+	pasted  map[string]*pasted // pictures waiting to be sent, by chat
+	tagging bool               // an @name is being typed, so offer who to tag
 	tagSel  int
 	picked  map[string]string // emoji chosen from the picker, and their full forms
 
@@ -98,7 +99,7 @@ type Options struct {
 
 func New(ctx context.Context, o Options) *App {
 	a := &App{ctx: ctx, core: o.Core, lib: o.Media, cfg: o.Config, cfgPath: o.ConfigPath, demo: o.Demo, th: newTheme(), focused: true,
-		w: 80, h: 24, cellW: 10, cellH: 20, drafts: map[string]string{}, picked: map[string]string{}, pics: map[string]*picture{}, levels: map[string][]float64{}}
+		w: 80, h: 24, cellW: 10, cellH: 20, drafts: map[string]string{}, pasted: map[string]*pasted{}, picked: map[string]string{}, pics: map[string]*picture{}, levels: map[string][]float64{}}
 	in := textarea.New()
 	in.ShowLineNumbers = false
 	in.Prompt = ""
@@ -203,6 +204,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if p := a.pics[msg.url]; p != nil && msg.err == nil {
 			p.img = msg.img
 		}
+	case pastedMsg:
+		cmd = a.pastedPicture(msg)
 	case playMsg:
 		cmd = a.started(msg)
 	case levelsMsg:
@@ -513,7 +516,8 @@ func (a *App) showChat() {
 
 func (a *App) send() tea.Cmd {
 	text := a.qualify(strings.TrimSpace(a.input.Value()))
-	if text == "" || a.current == "" {
+	pic := a.waitingPic()
+	if (text == "" && pic == nil) || a.current == "" {
 		return nil
 	}
 	if a.chat.IsRequest() {
@@ -521,6 +525,9 @@ func (a *App) send() tea.Cmd {
 	}
 	id := a.current
 	if m := a.editing; m != nil {
+		if text == "" {
+			return nil
+		}
 		a.cancelCompose()
 		if text == m.Text {
 			return nil
@@ -535,6 +542,9 @@ func (a *App) send() tea.Cmd {
 	a.input.Reset()
 	delete(a.drafts, id)
 	a.view.fromBottom = 0
+	if pic != nil {
+		return a.sendPic(pic, text, replyTo)
+	}
 	next := id
 	return a.run("", func(ctx context.Context) (err error) {
 		next, err = a.core.SendText(ctx, id, text, replyTo)
@@ -626,6 +636,9 @@ func (a *App) Close() {
 		a.recorder.Cancel()
 	}
 	a.player.Stop()
+	for _, p := range a.pasted {
+		p.discard()
+	}
 }
 
 func (a *App) quit() tea.Cmd { return tea.Quit }

@@ -17,6 +17,7 @@ import (
 
 // layout is where everything is on the screen. Empty rectangles aren't shown.
 type layout struct {
+	picW, picH                   int             // the preview of a pasted picture
 	chats, convo, details, input image.Rectangle // contents, without headers
 	chatRows, chatH              int             // chats that fit, and rows for each
 	seps                         []int           // columns with a dividing line
@@ -72,7 +73,10 @@ func (a *App) arrange() {
 			h = 1
 		}
 		h = min(h, max(1, l.convo.Dy()/2))
-		l.input = image.Rect(l.convo.Min.X, body-h-1, l.convo.Max.X, body)
+		if a.recorder == nil && !a.chat.IsRequest() {
+			l.picW, l.picH = a.picPreview(l.convo.Dx(), l.convo.Dy()-h-4)
+		}
+		l.input = image.Rect(l.convo.Min.X, body-h-1-l.picH, l.convo.Max.X, body)
 		l.convo.Max.Y = l.input.Min.Y
 		if a.reply != nil || a.editing != nil || len(a.core.Typing(a.current)) > 0 {
 			l.convo.Max.Y--
@@ -121,6 +125,9 @@ func (a *App) placed() (out []pic) {
 				add(pic{url: p.url, at: image.Rect(r.Min.X+p.x, y+p.y, r.Min.X+p.x+p.w, y+p.y+p.h), clip: r})
 			}
 		}
+	}
+	if p := a.waitingPic(); p != nil && a.lay.picW > 0 {
+		add(pic{url: p.att.URL, at: a.previewAt(), clip: a.lay.input})
 	}
 	if r := a.lay.details; r.Dx() > 0 && a.chat.AvatarURL != "" && r.Dy() > 14 {
 		w, h := a.bigAvatar()
@@ -256,7 +263,7 @@ func (a *App) View() tea.View {
 		if a.focus == onInput && a.lay.input.Dx() > 0 && a.recorder == nil {
 			if c := a.input.Cursor(); c != nil {
 				c.Position.X += a.lay.input.Min.X + 3
-				c.Position.Y += a.lay.input.Min.Y + 1
+				c.Position.Y += a.lay.input.Min.Y + 1 + a.lay.picH
 				c.Color = a.th.accent
 				v.Cursor = c
 			}
@@ -455,6 +462,9 @@ func (a *App) drawInput(w int) []string {
 	if a.chat.IsRequest() {
 		return append(lines, fit(fg(th.warn).Render(" › ")+fg(th.dim).Render("Accept this request to reply: ctrl+a accept, m more"), w))
 	}
+	if a.lay.picH > 0 {
+		lines = append(lines, a.drawPreview(w)...)
+	}
 	mark := fg(th.faint)
 	if a.focus == onInput {
 		mark = fg(th.accent).Bold(true)
@@ -464,7 +474,7 @@ func (a *App) drawInput(w int) []string {
 		count = fmt.Sprint(model.MaxTextLength - n)
 	}
 	rows := strings.Split(unjoin(a.input.View()), "\n")
-	for i, row := range rows[:min(len(rows), max(1, a.lay.input.Dy()-1))] {
+	for i, row := range rows[:min(len(rows), max(1, a.lay.input.Dy()-1-a.lay.picH))] {
 		lead := "   "
 		if i == 0 {
 			lead = " " + mark.Render("›") + " "

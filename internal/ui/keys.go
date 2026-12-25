@@ -259,10 +259,18 @@ func (a *App) inputKey(key string, msg tea.KeyPressMsg) tea.Cmd {
 			a.cancelCompose()
 			return nil
 		}
+		if a.waitingPic() != nil {
+			a.removePic()
+			return nil
+		}
 		return a.setFocus(onMessages)
 	case "up":
 		if a.input.Line() == 0 && a.input.LineInfo().RowOffset == 0 && a.input.Value() == "" {
 			return a.setFocus(onMessages)
+		}
+	case "ctrl+v":
+		if !a.chat.IsRequest() {
+			return a.pasteClipboard()
 		}
 	case "ctrl+t":
 		if !a.chat.IsRequest() {
@@ -317,6 +325,9 @@ func (a *App) paste(msg tea.PasteMsg) tea.Cmd {
 	}
 	if a.current == "" || a.chat.IsRequest() || a.recorder != nil {
 		return nil
+	}
+	if msg.Content == "" { // some terminals send this when a picture was copied
+		return tea.Batch(a.setFocus(onInput), a.pasteClipboard())
 	}
 	return tea.Batch(a.setFocus(onInput), a.updateInput(msg))
 }
