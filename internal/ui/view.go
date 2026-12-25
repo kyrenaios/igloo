@@ -242,9 +242,15 @@ func (a *App) View() tea.View {
 			}
 		}
 	} else {
+		hole, top := a.tagArea()
+		if !hole.Empty() {
+			content = lipgloss.NewCompositor(lipgloss.NewLayer(content), lipgloss.NewLayer(a.drawTags(hole, top)).X(hole.Min.X).Y(hole.Min.Y).Z(1)).Render()
+		}
 		for _, p := range a.placed() {
-			if img, ok := a.image(p, p.clip); ok {
-				v.Images = append(v.Images, img)
+			for _, part := range around(p.at.Intersect(p.clip), hole) {
+				if img, ok := a.image(p, part); ok {
+					v.Images = append(v.Images, img)
+				}
 			}
 		}
 		if a.focus == onInput && a.lay.input.Dx() > 0 && a.recorder == nil {
@@ -557,6 +563,9 @@ func (a *App) drawStatus() string {
 		onMessages: "r reply · a react · H heart · o open · i write · ? help",
 		onInput:    "enter send · ^E emoji · ^T file · ^R voice · ^S sticker · esc back",
 	}[a.focus]
+	if a.tags() != nil {
+		hint = "↑ ↓ choose · enter tag · esc close"
+	}
 	used, limit := a.core.RequestStats()
 	count := fmt.Sprintf("%d/%d", used, limit)
 	right := fg(th.dim).Render(hint + "  " + count)

@@ -38,6 +38,7 @@ type dialog struct {
 	quit     bool               // the prompt for quitting
 	art      func() []string    // moving picture under the title, if there's room
 	tab      func(*App) tea.Cmd // Tab, whatever is selected
+	finish   func(*App) tea.Cmd // Ctrl+G, for lists where Enter only searches
 
 	// Screen position from the last draw, for the mouse.
 	x, y, w, h, listY, listH int
@@ -141,6 +142,11 @@ func (a *App) dialogKey(d *dialog, msg tea.KeyPressMsg) tea.Cmd {
 			a.closeDialog()
 		}
 		return a.choose(d)
+	case "ctrl+g":
+		if d.finish != nil {
+			return d.finish(a)
+		}
+		return nil
 	case "down", "ctrl+n", "ctrl+j":
 		d.move(1)
 		return nil

@@ -63,8 +63,8 @@ func stoppedDialog(st core.Status) *dialog {
 
 var helpText = [][2]string{
 	{"", "Everywhere"},
-	{"ctrl+k", "jump to a chat"}, {"ctrl+n", "new chat or group"}, {"ctrl+f", "search messages"}, {"ctrl+o", "show or hide details"},
-	{"tab", "next pane, or finish an @name"}, {"pgup pgdn", "scroll"}, {"f1", "this help"}, {"ctrl+c", "quit"},
+	{"ctrl+k", "jump to a chat"}, {"ctrl+n", "new chat or group"}, {"tab, ctrl+g", "there: mark people, then create the group"}, {"ctrl+f", "search messages"}, {"ctrl+o", "show or hide details"},
+	{"tab", "next pane"}, {"pgup pgdn", "scroll"}, {"f1", "this help"}, {"ctrl+c", "quit"},
 	{"", "Chats and messages"},
 	{"j k g G", "move, first, last (arrows work too)"}, {"/", "search messages"}, {"m", "chat actions: mute, pin, rename…"},
 	{",", "settings"}, {"A", "about igloo"}, {"i", "write a message"}, {"I", "show or hide details"}, {"q", "quit"},
@@ -75,7 +75,7 @@ var helpText = [][2]string{
 	{"y", "copy text"}, {"space", "all actions"}, {"R D", "retry or discard a failed message"},
 	{"", "Writing"},
 	{"enter", "send"}, {"alt+enter ctrl+j", "new line"}, {"ctrl+t", "send a photo, video or audio file"}, {"ctrl+r", "record a voice message"},
-	{"ctrl+s", "stickers"}, {"ctrl+e", "emoji"}, {"ctrl+l", "edit your last message (when empty)"}, {"esc", "back to messages"},
+	{"@", "tag someone in a group"}, {"ctrl+s", "stickers"}, {"ctrl+e", "emoji"}, {"ctrl+l", "edit your last message (when empty)"}, {"esc", "back to messages"},
 	{"", "Mouse"},
 	{"click", "select; click again to open; voice plays at once"}, {"drag", "move a scrollbar"},
 	{"", "Formatting"},
@@ -180,7 +180,7 @@ func snippetAround(text, q string) string {
 
 // newChat finds people. With a chat it adds them there instead.
 func newChat(a *App, to *model.Chat) *dialog {
-	d := &dialog{title: "New chat", input: newInput("Name or username", "", a.th), footer: "enter search"}
+	d := &dialog{title: "New chat or group", width: 64, input: newInput("Name or username", "", a.th)}
 	if to != nil {
 		d.title = "Add someone to " + oneLine(to.DisplayTitle())
 	}
@@ -188,6 +188,31 @@ func newChat(a *App, to *model.Chat) *dialog {
 	isChosen := func(u model.User) bool {
 		return slices.ContainsFunc(chosen, func(o model.User) bool { return o.ID == u.ID })
 	}
+	// Enter searches, and opens a chat only while nobody is marked. Ctrl+G is for
+	// everyone who's marked, so a search can't create a group by accident.
+	hint := func() {
+		n := len(chosen)
+		switch {
+		case to != nil && n > 0:
+			d.footer = fmt.Sprintf("ctrl+g add %d · enter search", n)
+		case n > 1:
+			d.footer = fmt.Sprintf("ctrl+g create a group with %d · enter search", n)
+		case n == 1:
+			d.footer = "tab mark someone else too, for a group · enter search"
+		case to != nil && len(d.items) > 0:
+			d.footer = "enter add · tab mark several"
+		case to != nil:
+			d.footer = "enter search · then tab marks several people"
+		case len(d.items) > 0:
+			d.footer = "enter start chat · tab mark people for a group"
+		default:
+			d.footer = "enter search · then tab marks people for a group"
+		}
+		if d.searched != "" && len(d.items) == 0 {
+			d.footer = "Nobody found · " + d.footer
+		}
+	}
+	hint()
 	d.toggle = func(a *App, d *dialog, it *item) {
 		u := it.value.(model.User)
 		if isChosen(u) {
@@ -204,6 +229,25 @@ func newChat(a *App, to *model.Chat) *dialog {
 		if len(names) > 0 {
 			d.body = "With " + strings.Join(names, ", ")
 		}
+		hint()
+	}
+	start := func(a *App, users []model.User) tea.Cmd {
+		a.closeDialog()
+		if to != nil {
+			return a.run("Added", func(ctx context.Context) error {
+				for _, u := range users {
+					if err := a.core.AddMember(ctx, to.ID, u); err != nil {
+						return err
+					}
+				}
+				return nil
+			}, nil)
+		}
+		id := ""
+		return a.run("", func(ctx context.Context) (err error) {
+			id, err = a.core.StartChat(ctx, users)
+			return err
+		}, func(a *App) tea.Cmd { a.requests = false; return a.openChat(id) })
 	}
 	d.submit = func(a *App, d *dialog, q string) tea.Cmd {
 		if q != d.searched && q != "" { // one request per search, never while typing
@@ -218,42 +262,23 @@ func newChat(a *App, to *model.Chat) *dialog {
 					items = append(items, item{title: u.Display(), hint: "@" + u.Username, value: u, mark: isChosen(u)})
 				}
 				d.setItems(items)
-				d.footer = "enter start · tab choose several · type to search again"
-				if len(items) == 0 {
-					d.footer = "Nobody found"
-				}
+				hint()
 				return nil
 			})
 		}
-		users := chosen
-		if it := d.current(); len(users) == 0 && it != nil {
-			users = []model.User{it.value.(model.User)}
+		if len(chosen) > 0 {
+			return a.say("Press Ctrl+G when everyone is marked")
 		}
-		if len(users) == 0 {
-			return nil
+		if it := d.current(); it != nil {
+			return start(a, []model.User{it.value.(model.User)})
 		}
-		a.closeDialog()
-		if to != nil {
-			return a.run("Added", func(ctx context.Context) error {
-				for _, u := range users {
-					if err := a.core.AddMember(ctx, to.ID, u); err != nil {
-						return err
-					}
-				}
-				return nil
-			}, nil)
+		return nil
+	}
+	d.finish = func(a *App) tea.Cmd {
+		if len(chosen) == 0 || (to == nil && len(chosen) == 1) {
+			return a.say("Mark people with Tab first" + map[bool]string{true: ", at least two for a group"}[to == nil])
 		}
-		start := func(a *App) tea.Cmd {
-			id := ""
-			return a.run("", func(ctx context.Context) (err error) {
-				id, err = a.core.StartChat(ctx, users)
-				return err
-			}, func(a *App) tea.Cmd { a.requests = false; return a.openChat(id) })
-		}
-		if len(users) > 1 {
-			return a.open(confirm("Create a group?", d.body+". Instagram creates it straight away.", "Create group", start))
-		}
-		return start(a)
+		return start(a, chosen)
 	}
 	return d
 }

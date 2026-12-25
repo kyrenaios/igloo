@@ -23,6 +23,9 @@ func (a *App) key(msg tea.KeyPressMsg) tea.Cmd {
 	if a.recorder != nil {
 		return a.recordingKey(key)
 	}
+	if tags := a.tags(); tags != nil && a.tagKey(key, tags) {
+		return nil
+	}
 	switch key {
 	case "ctrl+c", "ctrl+q":
 		return a.open(quitDialog(a))
@@ -37,9 +40,6 @@ func (a *App) key(msg tea.KeyPressMsg) tea.Cmd {
 	case "f1":
 		return a.open(helpDialog())
 	case "tab":
-		if a.focus == onInput && a.complete() {
-			return nil
-		}
 		return a.setFocus((a.focus + 1) % 3)
 	case "shift+tab":
 		return a.setFocus((a.focus + 2) % 3)
@@ -302,6 +302,9 @@ func (a *App) updateInput(msg tea.Msg) tea.Cmd {
 	before := a.input.Value()
 	var cmd tea.Cmd
 	a.input, cmd = a.input.Update(msg)
+	_, a.tagging = a.typedTag()
+	a.tagging = a.tagging && a.input.Value() != before // not when only the cursor moved
+	a.tagSel = 0
 	if a.input.Value() != before {
 		cmd = tea.Batch(cmd, a.typed())
 	}
@@ -316,28 +319,6 @@ func (a *App) paste(msg tea.PasteMsg) tea.Cmd {
 		return nil
 	}
 	return tea.Batch(a.setFocus(onInput), a.updateInput(msg))
-}
-
-// complete finishes a half-typed @name at the end of the message.
-func (a *App) complete() bool {
-	text := a.input.Value()
-	at := strings.LastIndexByte(text, '@')
-	if at < 0 || !a.chat.Group || strings.ContainsAny(text[at:], " \n") {
-		return false
-	}
-	typed := strings.ToLower(text[at+1:])
-	names := []string{}
-	for _, u := range a.chat.Members {
-		names = append(names, u.Username)
-	}
-	for _, name := range append(names, "everyone") {
-		if name != "" && strings.HasPrefix(strings.ToLower(name), typed) {
-			a.input.SetValue(text[:at] + "@" + name + " ")
-			a.input.MoveToEnd()
-			return true
-		}
-	}
-	return false
 }
 
 // openMessage shows a message's media, shared post or link.
@@ -527,6 +508,9 @@ func (a *App) mouse(msg tea.MouseMsg) tea.Cmd {
 }
 
 func (a *App) click(at image.Point) tea.Cmd {
+	if a.clickTag(at) {
+		return nil
+	}
 	l := a.lay
 	switch {
 	case l.chats.Dx() > 0 && at.X < l.chats.Max.X && at.Y == 0:

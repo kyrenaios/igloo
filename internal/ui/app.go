@@ -66,6 +66,8 @@ type App struct {
 	reply   *model.Message
 	editing *model.Message
 	drafts  map[string]string
+	tagging bool // an @name is being typed, so offer who to tag
+	tagSel  int
 	picked  map[string]string // emoji chosen from the picker, and their full forms
 
 	recorder *media.Recorder
@@ -276,14 +278,20 @@ func (a *App) alert(m model.Message) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (a *App) notify(chat model.Chat, m model.Message) tea.Cmd {
-	title, body := oneLine(chat.DisplayTitle()), plain(m.Summary())
+// notice is what a notification says.
+func (a *App) notice(chat model.Chat, m model.Message) (title, body string) {
+	if a.cfg.HideContents {
+		return "New Instagram message", "Open igloo to read it"
+	}
+	title, body = oneLine(chat.DisplayTitle()), plain(m.Summary())
 	if chat.Group && m.SenderName != "" {
 		body = oneLine(m.SenderName) + ": " + body
 	}
-	if a.cfg.HideContents {
-		title, body = "New Instagram message", ""
-	}
+	return title, body
+}
+
+func (a *App) notify(chat model.Chat, m model.Message) tea.Cmd {
+	title, body := a.notice(chat, m)
 	return func() tea.Msg {
 		_ = exec.CommandContext(a.ctx, "notify-send", "--app-name=igloo", "--icon=mail-unread", "--", title, html.EscapeString(body)).Run()
 		return nil
@@ -321,6 +329,7 @@ func (a *App) refresh() {
 func (a *App) leaveChat() {
 	a.current, a.chat, a.msgs, a.selected = "", model.Chat{}, nil, ""
 	a.reply, a.editing = nil, nil
+	a.tagging = false
 	a.view = convo{}
 	a.input.Reset()
 	a.setFocus(onChats)

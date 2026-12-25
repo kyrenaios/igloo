@@ -80,6 +80,14 @@ graphics.
 
 Press `?` for all keys (`F1` while writing).
 
+## Groups
+
+To create a group, press `Ctrl+N`, search for people with Enter and mark each of
+them with Tab. You can search again to find more. `Ctrl+G` then creates the group
+straight away.
+
+In a group, type `@` to choose someone to tag from a list.
+
 ## Request limit
 
 To protect your account, the app sends at most 150 requests an hour. The counter

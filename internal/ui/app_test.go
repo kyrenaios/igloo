@@ -112,7 +112,7 @@ func (r *rig) check() {
 	}
 	for i, l := range lines {
 		// Drawing a dialog trims plain spaces at the end of lines.
-		if n := width(l); n > r.a.w || (n < r.a.w && r.a.dialog() == nil) {
+		if n := width(l); n > r.a.w || (n < r.a.w && r.a.dialog() == nil && r.a.tags() == nil) {
 			r.t.Fatalf("%dx%d: line %d is %d wide\n%s", r.a.w, r.a.h, i, n, r.screen())
 		}
 	}
@@ -283,7 +283,7 @@ func TestAlerts(t *testing.T) {
 	}
 	toggle("Terminal bell")
 	toggle("Hide notification contents")
-	if bells, text := alert("101"); bells != 1 || !strings.HasSuffix(text, "|--|New Instagram message||") || strings.Contains(text, "Maya") || strings.Contains(text, "SECRET") {
+	if bells, text := alert("101"); bells != 1 || !strings.HasSuffix(text, "|--|New Instagram message|Open igloo to read it|") || strings.Contains(text, "Maya") || strings.Contains(text, "SECRET") {
 		t.Errorf("hidden contents: %d bells, %q", bells, text)
 	}
 	if bells, text := alert("202"); bells != 0 || text != "" {
@@ -565,11 +565,21 @@ func TestNewChatAndGroup(t *testing.T) {
 	r.typeText("a")
 	r.keys("enter")
 	r.until("results", func() bool { return len(r.a.dialog().items) > 3 })
-	r.keys("tab", "down", "tab", "enter")
-	if r.called("group") {
-		t.Fatal("created a group without asking")
+	r.keys("tab", "ctrl+g")
+	if r.a.dialog() == nil || r.called("group") {
+		t.Fatal("made a group with one person")
 	}
-	r.pick("Create")
+	r.keys("down", "tab", "enter")
+	if r.a.dialog() == nil || r.called("group") {
+		t.Fatal("enter did more than search")
+	}
+	if !strings.Contains(r.screen(), "ctrl+g create a group with 2") {
+		t.Fatalf("no hint\n%s", r.screen())
+	}
+	r.typeText("zzz") // searching again keeps who's marked
+	r.keys("enter")
+	r.until("no results", func() bool { return strings.Contains(r.screen(), "Nobody found") })
+	r.keys("ctrl+g")
 	r.until("the group", func() bool { return r.a.chat.Group && len(r.a.chat.Members) == 2 })
 }
 
